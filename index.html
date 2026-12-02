@@ -3481,7 +3481,7 @@
       <div class="sla-brand"><img class="p1-brand-mark" alt="Point 1 Electrical Systems"></div>
       <div class="sla-header-title">
         <div class="sla-doc-title">Monitoring Contract Creator</div>
-        <div class="sla-doc-subtitle">Burglar &middot; Video &middot; Access Control combine into one agreement &middot; Fire generates separately</div>
+        <div class="sla-doc-subtitle">Burglar &middot; Video &middot; Access Control combine into one agreement &middot; Fire and Two-Way each generate separately</div>
       </div>
       <div class="sla-header-meta">
         <div class="sla-meta-row">
@@ -12406,7 +12406,8 @@ function mcRemoveAgreement(id){
 }
 function mcRenumberAgreements(){
   document.querySelectorAll('#mc-agreements-list .mc-card').forEach(function(c,i){
-    c.querySelector('[data-role="badge"]').textContent='AGREEMENT '+(i+1);
+    var n=c.querySelector('[data-f="agrNum"]'); var num=n?(n.value||'').trim():'';
+    c.querySelector('[data-role="badge"]').textContent= num ? ('AGREEMENT #'+num) : ('AGREEMENT '+(i+1));
   });
 }
 function mcAgreementHTML(id){
@@ -12429,7 +12430,7 @@ function mcAgreementHTML(id){
     '<div class="sla-field"><label>Initial Term</label><select data-f="term"><option>Month-to-Month</option><option selected>1 Year</option><option>2 Years</option><option>3 Years</option><option>5 Years</option></select></div>'+
   '</div>'+
   '<div class="sla-grid3" style="margin-bottom:6px;">'+
-    '<div class="sla-field"><label>Agreement #</label><input type="text" data-f="agrNum" placeholder="auto if blank"></div>'+
+    '<div class="sla-field"><label>Agreement #</label><input type="text" data-f="agrNum" placeholder="auto if blank" oninput="mcRenumberAgreements()"></div>'+
     '<div class="sla-field"><label>Date</label><input type="date" data-f="agrDate" style="cursor:pointer;width:100%;box-sizing:border-box;" onfocus="if(this.showPicker)try{this.showPicker()}catch(e){}" onclick="if(this.showPicker)try{this.showPicker()}catch(e){}"></div>'+
     '<div class="sla-field" data-role="commwrap"><label>Communication Type</label><div class="mc-chip-row" style="padding-top:3px;">'+
       '<span class="mc-chip" data-comm="Cellular" onclick="this.classList.toggle(\'active\')">Cellular</span>'+
