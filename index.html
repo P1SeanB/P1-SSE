@@ -3481,7 +3481,7 @@
       <div class="sla-brand"><img class="p1-brand-mark" alt="Point 1 Electrical Systems"></div>
       <div class="sla-header-title">
         <div class="sla-doc-title">Monitoring Contract Creator</div>
-        <div class="sla-doc-subtitle">Burglar &middot; Video &middot; Access Control combine into one agreement &middot; Fire and Two-Way each generate separately</div>
+        <div class="sla-doc-subtitle">Burglar &middot; Video &middot; Access Control combine into one agreement &middot; Fire and Two-Way combine into a separate agreement</div>
       </div>
       <div class="sla-header-meta">
         <div class="sla-meta-row">
@@ -12420,10 +12420,10 @@ function mcAgreementHTML(id){
     '<button type="button" class="mc-type-pill" data-type="burglar" onclick="mcToggleType(\''+id+'\',\'burglar\')"><div class="mc-tp-name">Burglar Monitoring</div><div class="mc-tp-sub">Commercial or Residential</div></button>'+
     '<button type="button" class="mc-type-pill" data-type="video" onclick="mcToggleType(\''+id+'\',\'video\')"><div class="mc-tp-name">Video Surveillance</div><div class="mc-tp-sub">Recording &amp; monitoring</div></button>'+
     '<button type="button" class="mc-type-pill" data-type="ac" onclick="mcToggleType(\''+id+'\',\'ac\')"><div class="mc-tp-name">Access Control Hosting</div><div class="mc-tp-sub">Hosted credential mgmt</div></button>'+
-    '<button type="button" class="mc-type-pill" data-type="fire" onclick="mcToggleType(\''+id+'\',\'fire\')"><div class="mc-tp-name">Fire Monitoring</div><div class="mc-tp-sub">Separate agreement</div></button>'+
-    '<button type="button" class="mc-type-pill" data-type="twoway" onclick="mcToggleType(\''+id+'\',\'twoway\')"><div class="mc-tp-name">Two-Way Communication</div><div class="mc-tp-sub">Area of refuge / elevator &middot; Separate</div></button>'+
+    '<button type="button" class="mc-type-pill" data-type="fire" onclick="mcToggleType(\''+id+'\',\'fire\')"><div class="mc-tp-name">Fire Monitoring</div><div class="mc-tp-sub">Pairs with Two-Way</div></button>'+
+    '<button type="button" class="mc-type-pill" data-type="twoway" onclick="mcToggleType(\''+id+'\',\'twoway\')"><div class="mc-tp-name">Two-Way Communication</div><div class="mc-tp-sub">Area of refuge / elevator</div></button>'+
   '</div>'+
-  '<div style="font-size:11px;color:var(--text3);margin:2px 0 8px;">Select any combination of Burglar, Video, and Access Control to combine into one agreement. Fire and Two-Way Communication each generate as their own separate agreement.</div>'+
+  '<div style="font-size:11px;color:var(--text3);margin:2px 0 8px;">Select any combination of Burglar, Video, and Access Control to combine into one agreement. Fire and Two-Way Communication can be combined with each other on their own separate agreement.</div>'+
   '<div class="sla-grid3" style="margin-bottom:10px;">'+
     '<div class="sla-field"><label>Occupancy</label><select data-f="occupancy" onchange="mcOnOccupancyChange(\''+id+'\')"><option>Commercial</option><option>Residential</option></select></div>'+
     '<div class="sla-field"><label>Agreement Type</label><select data-f="txn"><option>New System or Takeover</option><option>New Owner</option><option>Addendum — Alteration / Addition</option><option>Cancel Former Agreement</option></select></div>'+
@@ -12563,7 +12563,7 @@ function mcAutoSeedFromQB(){
   if(typeof mcUpdateHeaderRevenue==='function') mcUpdateHeaderRevenue();
 }
 
-// Multi-select: Burglar/Video/AC can combine; Fire and Two-Way are exclusive (each its own separate agreement).
+// Multi-select: Burglar/Video/AC can combine; Fire and Two-Way can combine with each other (life-safety agreement), but not with Burglar/Video/AC.
 function mcToggleType(id,type){
   var card=document.querySelector('#mc-agreements-list .mc-card[data-agrid="'+id+'"]'); if(!card) return;
   var container=card.querySelector('[data-role="systems"]');
@@ -12573,10 +12573,10 @@ function mcToggleType(id,type){
     existing.remove();
   } else {
     if(type==='fire' || type==='twoway'){
-      // Fire and Two-Way are standalone: clear any other systems
-      container.querySelectorAll('.mc-sys-panel').forEach(function(p){ p.remove(); });
+      // Life-safety group: Fire and Two-Way can share a card, but not with Burglar/Video/AC
+      container.querySelectorAll('.mc-sys-panel[data-sys="burglar"], .mc-sys-panel[data-sys="video"], .mc-sys-panel[data-sys="ac"]').forEach(function(p){ p.remove(); });
     } else {
-      // adding a combinable system removes Fire / Two-Way (they can't share a card)
+      // adding Burglar/Video/AC removes Fire / Two-Way (they can't share a card)
       container.querySelectorAll('.mc-sys-panel[data-sys="fire"], .mc-sys-panel[data-sys="twoway"]').forEach(function(p){ p.remove(); });
     }
     var empty=container.querySelector('.mc-sys-empty'); if(empty) empty.remove();
@@ -12736,13 +12736,18 @@ function mcResFireConditions(){
     ['FIRE CONTROL UNIT POWER','Customer shall provide a dedicated, unswitched 120VAC outlet for the Fire Alarm Control Unit serving the residential fire devices.']
   ];
 }
-function mcCellularConditions(){
-  return [
+function mcCellularConditions(kind){
+  var list = [
     ['CELLULAR COMMUNICATOR SERVICE','Alarm signals are transmitted from the premises to Point 1&rsquo;s designated monitoring center over a commercial cellular network operated by a third-party wireless carrier. The cellular network is owned, operated, and maintained solely by the carrier and is beyond Point 1&rsquo;s control. Signal transmission depends on carrier network availability, coverage, and capacity at the premises, which may be affected by atmospheric conditions, terrain, building construction, network congestion, outages, maintenance, and other conditions. Point 1 does not warrant uninterrupted cellular service and is not liable for any failure of signal transmission caused by the carrier&rsquo;s network.'],
     ['CELLULAR AIRTIME &amp; NETWORK FEES','The service charge includes recurring cellular airtime / data fees charged to Point 1 by the wireless carrier or its service platform. If the carrier or platform increases such fees, imposes new fees, or applies regulatory surcharges, Point 1 may pass those increases through to Customer in addition to any other rate adjustment permitted under this Agreement.'],
     ['CELLULAR NETWORK SUNSET','Wireless carriers periodically retire (&ldquo;sunset&rdquo;) older network technologies. If the carrier discontinues or materially degrades the network technology used by the installed communicator, the communicator may require reprogramming, upgrade, or replacement to maintain service. Such reprogramming, upgrade, or replacement is at Customer&rsquo;s expense at Point 1&rsquo;s then-prevailing rates unless otherwise agreed in writing. Point 1 will use reasonable efforts to notify Customer of an applicable sunset affecting the System.'],
     ['COMMUNICATOR ACTIVATION &amp; DEACTIVATION','The cellular communicator must remain activated on the carrier network for signals to be received. Customer agrees that Point 1 may remotely access the communicator to perform diagnostics, apply updates, change configuration, or deactivate cellular service upon termination, expiration, or suspension of this Agreement for non-payment. Once cellular service is deactivated, no signals of any kind will be transmitted from the premises.']
   ];
+  if(!kind || kind==='alarm') return list;
+  var sub = kind==='call'
+    ? [['Alarm signals are transmitted','Calls are transmitted'],['for signals to be received','for calls to be received'],['no signals of any kind will be transmitted','no calls will be transmitted'],['failure of signal transmission','failure of call transmission']]
+    : [['Alarm signals are transmitted','Alarm signals and two-way calls are transmitted'],['for signals to be received','for signals and calls to be received'],['no signals of any kind will be transmitted','no signals or calls of any kind will be transmitted'],['failure of signal transmission','failure of signal or call transmission']];
+  return list.map(function(c){ var t=c[1]; sub.forEach(function(r){ t=t.replace(r[0],r[1]); }); return [c[0], t]; });
 }
 function mcSpecialConditions(type,d){
   var s=[];
@@ -12769,7 +12774,7 @@ function mcSpecialConditions(type,d){
     s.push(['ADDITIONAL INSPECTIONS','State, other government agency, or insurance inspections requiring Point 1 personnel on site are charged on a time-plus-material basis at then-prevailing rates. Painting and patching are not included unless expressly stated. Off-hour re-inspections caused by other parties&rsquo; failure to be ready are billed in addition to the contract amount.']);
     if(mcHas(d.services,'NFPA')) s.push(['FIRE INSPECTIONS','Point 1 performs fire inspections during normal business hours (Monday&ndash;Friday, 7am&ndash;5pm); inspections outside those hours are available at a premium rate and may cause a disruption to Customer&rsquo;s business.']);
     if(mcHas(d.services,'UL Certificate')) s.push(['UL CERTIFICATE','Underwriters Laboratories charges Point 1 an annual fee for its services, which Customer will reimburse. Point 1 will automatically renew the agreement and certificate for the same initial term unless notified thirty (30) days in advance by Customer.']);
-    if(mcHas(d.services,'Cellular Communicator')) mcCellularConditions().forEach(function(c){ s.push(c); });
+    if(mcHas(d.services,'Cellular Communicator')) mcCellularConditions(d._withTwoWay?'both':'alarm').forEach(function(c){ s.push(c); });
     if(mcHas(d.services,'Remote Interactive')){
       s.push(['REMOTE INTERACTIVE SERVICES','Where remote interactive services are provided, Customer receives access to a mobile application and/or web portal permitting remote viewing of System status, event history, and notifications. The interactive platform is hosted and operated by a third-party service provider and is subject to that provider&rsquo;s terms of service and privacy policy. Point 1 is not responsible for changes to, discontinuation of, or interruptions in the hosted platform, mobile application, or push / email / text notification services outside its control.']);
       s.push(['INTERACTIVE SERVICES ARE SUPPLEMENTAL','Remote interactive services, including application notifications, are provided for Customer&rsquo;s convenience only and are SUPPLEMENTAL to, and not a substitute for, central station monitoring or required fire alarm notification. Delivery of application, push, email, or text notifications depends on the hosted platform, cellular and internet networks, Customer&rsquo;s device settings, and other factors beyond Point 1&rsquo;s control, and is not guaranteed. Customer shall not rely on interactive notifications as the sole means of learning of an alarm or supervisory condition.']);
@@ -12788,9 +12793,9 @@ function mcSpecialConditions(type,d){
     s.push(['CALL STATION PROGRAMMING','Point 1 will program the System to place calls to Point 1&rsquo;s designated monitoring center and will test each call station once programming is complete.']);
     if(mcHas(d.services,'Annual')) s.push(['ANNUAL SYSTEM TEST','Point 1 will test each call station once per year to confirm that calls reach the monitoring center and that two-way voice communication with the operator is established. Testing is performed during normal business hours (Monday&ndash;Friday, 7am&ndash;3:30pm); testing outside those hours is available at a premium rate. Repairs found during testing are billed separately unless covered by a Full Service selection.']);
     if(mcHas(d.services,'Elevator')) s.push(['ELEVATOR EMERGENCY PHONES','Where elevator emergency phones are monitored under this Agreement, Customer remains responsible for elevator maintenance, inspection, and any work performed by the elevator contractor. Access to elevator cars and machine rooms for testing must be coordinated by Customer with its elevator contractor.']);
-    if(mcHas(d.services,'Cellular Communicator')) mcCellularConditions().forEach(function(c){ s.push([c[0], c[1].replace('Alarm signals are transmitted','Calls are transmitted').replace('for signals to be received','for calls to be received').replace('no signals of any kind will be transmitted','no calls will be transmitted').replace('failure of signal transmission','failure of call transmission')]); });
-    s.push(['SITE ACCESS FOR TESTING','If Point 1 is unable to access the System for testing or service, a return-trip fee may apply.']);
-    s.push(['MONITORING ACTIVATION','Once the System is programmed to call Point 1&rsquo;s designated monitoring center and tested, the service charge is payable.']);
+    if(mcHas(d.services,'Cellular Communicator')) mcCellularConditions(d._withFire?'both':'call').forEach(function(c){ s.push(c); });
+    s.push(['SITE ACCESS FOR TESTING','If Point 1 is unable to access the System for testing or inspection, a return-trip fee may apply. Point 1 will not issue a credit for failed or no-access inspections.']);
+    s.push(['TWO-WAY MONITORING ACTIVATION','Once the System is programmed to call Point 1&rsquo;s designated monitoring center and tested, the service charge is payable.']);
     s.push(MC_C.voip); s.push(MC_C.progress);
   } else if(type==='ac'){
     s.push(['HOSTED ACCESS CONTROL','Point 1 provides cloud-hosted access control services, including hosting of the access control software platform and management of credentials as set forth in the Scope of Work. The hosted platform is provided by the manufacturer / software provider.']);
@@ -13005,15 +13010,17 @@ function mcGeneralTermsCtx(ctx){
   var anyMon=ctx.anyBurglar||ctx.anyFire||ctx.anyVideoMon||ctx.anyTwoWay;
   var hosted=anyAC||anyVideo;
   var warranty = anyFire
-    ? ((ctx.anyBurglar||anyAC||anyVideo) ? 'one (1) year parts and labor (ninety (90) days labor on the fire alarm portion of the System)' : 'one (1) year parts and ninety (90) days labor')
+    ? ((ctx.anyBurglar||anyAC||anyVideo||ctx.anyTwoWay) ? 'one (1) year parts and labor (ninety (90) days labor on the fire alarm portion of the System)' : 'one (1) year parts and ninety (90) days labor')
     : 'one (1) year parts and labor';
   var t=[];
   t.push(['LIMITED WARRANTY','For '+warranty+' after Point 1 completes the installation, Point 1 will repair or replace any defective part of the System without charge, using new or used parts of equal quality. To obtain service, call 925-667-2950. This warranty does not cover batteries or labor to replace batteries, nor damage from accident, acts of God, power surges, misuse, or repairs attempted by anyone other than Point 1. POINT 1 MAKES NO OTHER EXPRESS WARRANTY, AND ANY IMPLIED WARRANTY OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE IS LIMITED TO THE DURATION OF THIS EXPRESS WARRANTY. Point 1 cannot guarantee the System will not be defeated or compromised or that it will always operate. Point 1 is not liable for consequential or incidental damages.']);
-  if(ctx.anyTwoWay){
+  var twoWayOnly = ctx.anyTwoWay && !ctx.anyBurglar && !ctx.anyFire && !ctx.anyVideoMon;
+  if(twoWayOnly){
     t.push(['MONITORING SERVICE','When a call from a call station is received at Point 1&rsquo;s designated monitoring center, an operator will attempt to establish two-way voice communication with the caller and, as the situation requires, notify the appropriate fire department, emergency medical services, or other emergency personnel and/or the first available person on the Emergency Notification List Customer provides. If no voice communication is established, the operator will treat the call as an emergency and follow Customer&rsquo;s call instructions on file. Customer shall notify Point 1 in writing of any changes to that list. Customer consents to recording of telephonic communications with the monitoring center. If telephone or wireless transmission becomes inoperative or is impaired by atmospheric conditions, power failures, or other causes beyond Point 1&rsquo;s control, calls may not be received.']);
   } else if(anyMon){
     var dispatch=(ctx.anyBurglar||ctx.anyVideoMon)?'police, fire department, or other emergency personnel':ctx.anyTwoWay?'fire department, emergency medical services, or other emergency personnel':'fire department or other emergency personnel';
     t.push(['MONITORING SERVICE','When a signal is received at Point 1&rsquo;s designated monitoring station, Point 1 will attempt to notify the appropriate '+dispatch+' and the first available person on the Emergency Notification List Customer provides. Customer shall notify Point 1 in writing of any changes to that list. To reduce false alarms, Point 1 may first attempt to verify an actual emergency. If governing authorities require verification (e.g., two-call or enhanced verification) before responding, Customer agrees to subscribe to and pay for such service. Customer consents to recording of telephonic communications with the monitoring station. If wireless transmission becomes inoperative or is impaired by atmospheric conditions, power failures, or other causes beyond Point 1&rsquo;s control, signals may not be received.']);
+    if(ctx.anyTwoWay) t.push(['TWO-WAY CALL HANDLING','When a two-way call from a call station is received at Point 1&rsquo;s designated monitoring center, an operator will attempt to establish two-way voice communication with the caller and, as the situation requires, notify the appropriate fire department, emergency medical services, or other emergency personnel and/or the first available person on the Emergency Notification List Customer provides. If no voice communication is established, the operator will treat the call as an emergency and follow Customer&rsquo;s call instructions on file.']);
   }
   if(anyAC){
     t.push(['HOSTED SERVICE','When properly licensed and online, Point 1 will host and maintain the access control platform so that authorized credentials function as configured. Point 1 may remotely access the hosted environment to perform diagnostics, apply updates, change configuration, or disconnect service upon termination or expiration of this Agreement. Hosted service availability depends on the manufacturer&rsquo;s cloud platform, Customer&rsquo;s network, and other factors beyond Point 1&rsquo;s control.']);
@@ -13058,6 +13065,7 @@ function mcBuildCombinedDoc(agrs, cust, logo){
     else if(d.type==='ac') ctx.anyAC=true;
     else if(d.type==='video'){ ctx.anyVideo=true; if(mcHas(d.services,'Central Station Video')||mcHas(d.services,'Video Monitoring')||mcHas(d.services,'Verification')) ctx.anyVideoMon=true; }
   });
+  agrs.forEach(function(d){ d._withFire=ctx.anyFire; d._withTwoWay=ctx.anyTwoWay; });
   var first=agrs[0];
   var agrNum=first.agrNum;
   if(!agrNum){
