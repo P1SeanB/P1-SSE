@@ -12396,7 +12396,11 @@ function mcAddAgreement(){
   card.className='mc-card'; card.setAttribute('data-agrid',id);
   card.setAttribute('data-type',''); card.setAttribute('data-sites','');
   card.innerHTML = mcAgreementHTML(id);
+  // Default Occupancy from the estimate's site type (Residential or Commercial); the card can still change it
+  var stEl=document.getElementById('siteType'); var st=stEl?stEl.value:'';
+  if(st==='Residential'||st==='Commercial'){ var occSel=card.querySelector('[data-f="occupancy"]'); if(occSel) occSel.value=st; }
   document.getElementById('mc-agreements-list').appendChild(card);
+  mcOnOccupancyChange(id);
   mcRenumberAgreements(); mcRefreshSiteChips(); mcUpdateCount();
   if(typeof mcPullFromQB==='function') mcPullFromQB(id); // prefill pricing from the Quote Builder
 }
@@ -12410,6 +12414,53 @@ function mcRenumberAgreements(){
     c.querySelector('[data-role="badge"]').textContent= num ? ('AGREEMENT #'+num) : ('AGREEMENT '+(i+1));
   });
 }
+// ── Residential Service Allowance (monitoring agreement option; residential occupancy only) ──
+// Not an SLA. Two hours per agreement year, 3-year term, fixed monthly fee.
+var MC_RES_SVC_YEARS=3;
+function mcResSvcHTML(id){
+  return '<div data-role="ressvc" style="display:none;border:1px solid var(--border);border-left:3px solid #2a7ab8;border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px;">'+
+    '<label class="mc-svc-item" style="font-weight:600;"><input type="checkbox" data-f="resSvcOn" onchange="mcResSvcToggle(this)"> Residential Service Allowance (2 hours per year, 3-year term)</label>'+
+    '<div data-role="ressvc-fields" style="display:none;">'+
+      '<div class="sla-grid3" style="margin-top:8px;">'+
+        '<div class="sla-field"><label>Monthly Fee ($, fixed for the 3-year term)</label><input type="text" data-f="resSvcFee" value="35.00"></div>'+
+      '</div>'+
+      '<div style="font-size:11px;color:var(--text3);margin-top:4px;">Selecting this option sets the term to 3 Years. Parts and time beyond two hours are billed separately.</div>'+
+    '</div>'+
+  '</div>';
+}
+function mcResSvcToggle(cb){
+  var card=cb.closest('.mc-card'); if(!card) return;
+  var term=card.querySelector('[data-f="term"]');
+  var fields=card.querySelector('[data-role="ressvc-fields"]');
+  if(cb.checked){ if(term){ term.value='3 Years'; term.disabled=true; } }
+  else if(term){ term.disabled=false; }
+  if(fields) fields.style.display=cb.checked?'':'none';
+}
+function mcReadResSvc(card){
+  var cb=card.querySelector('[data-f="resSvcOn"]');
+  var occEl=card.querySelector('[data-f="occupancy"]');
+  if(!cb || !cb.checked) return null;
+  if(!occEl || occEl.value!=='Residential') return null; // allowance is residential only
+  var fe=card.querySelector('[data-f="resSvcFee"]');
+  var fee=parseFloat(String(fe?fe.value:'').replace(/[^0-9.]/g,''))||0;
+  return { years:MC_RES_SVC_YEARS, fee:fee };
+}
+function mcResSvcDocHTML(rs){
+  var terms=[
+    'One service visit per agreement year, up to two (2) hours on site, at no additional labor charge. Travel is included.',
+    'Unused hours expire at the end of each agreement year and do not carry forward.',
+    'Time beyond two (2) hours is billed at Point 1 published time and material rates for the type of request and the time classification.',
+    'Parts and materials are billed separately at Point 1 published rates, whether or not a visit falls within the allowance. Point 1 obtains the customer authorization before ordering parts.',
+    'If the customer cancels before the end of the term, the customer pays time and material rates for any visit used beyond the fees paid to date.',
+    'This is not a Service Level Agreement. It includes no preventive maintenance visits, no response-time commitments, and no commercial service tiers.'
+  ];
+  var list=terms.map(function(t,i){ return '<li><span class="fa-tc-num">'+(i+1)+'</span><span>'+t+'</span></li>'; }).join('');
+  return '<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">&sect;4A</span><span class="fa-section-title">Residential Service Allowance</span></div>'+
+    '<p class="fa-body">The customer selected the Residential Service Allowance. The monthly fee of '+mcFmtMoney(rs.fee)+' is fixed for the '+rs.years+'-year term of this Agreement, and the following terms apply:</p>'+
+    '<div style="border:1px solid #e0e0e0;border-radius:3px;overflow:hidden;"><ul class="fa-tc-list">'+list+'</ul></div>'+
+  '</div>';
+}
+
 function mcAgreementHTML(id){
   return ''+
   '<div class="mc-card-head">'+
@@ -12446,6 +12497,7 @@ function mcAgreementHTML(id){
     '<div class="sla-field"><label>Service Charge ($)</label><input type="text" data-f="charge" placeholder="0.00"></div>'+
     '<div class="sla-field"><label>Billing Frequency</label><select data-f="freq"><option value="monthly" selected>Monthly</option><option value="quarterly">Quarterly</option><option value="annual">Annual (prepaid)</option></select></div>'+
   '</div>'+
+  mcResSvcHTML(id)+
   '<div class="mc-sub-label">Systems Covered</div>'+
   '<div data-role="systems"><div class="mc-sys-empty" style="font-size:11px;color:var(--text3);font-style:italic;">Select one or more systems above to configure services and scope.</div></div>';
 }
@@ -12599,6 +12651,9 @@ function mcToggleType(id,type){
 function mcOnOccupancyChange(id){
   var card=document.querySelector('#mc-agreements-list .mc-card[data-agrid="'+id+'"]'); if(!card) return;
   var occ=card.querySelector('[data-f="occupancy"]').value;
+  var rsBox=card.querySelector('[data-role="ressvc"]');
+  if(rsBox){ rsBox.style.display=(occ==='Residential')?'':'none';
+    if(occ!=='Residential'){ var rsCb=rsBox.querySelector('[data-f="resSvcOn"]'); if(rsCb&&rsCb.checked){ rsCb.checked=false; mcResSvcToggle(rsCb); } } }
   // Burglar service options differ by occupancy (residential adds the fire add-on), so re-render that panel
   var bpanel=card.querySelector('.mc-sys-panel[data-sys="burglar"]');
   if(bpanel){
@@ -12660,11 +12715,12 @@ function mcReadCard(card){
   var siteIds=(card.getAttribute('data-sites')||'').split(',').filter(Boolean);
   var sites=siteIds.map(function(sid){ var s=document.querySelector('#mc-sites-list .mc-card[data-siteid="'+sid+'"]'); return s?mcSiteData(s):null; }).filter(Boolean);
   var systems=[];
+  var resSvc=mcReadResSvc(card);
   card.querySelectorAll('[data-role="systems"] .mc-sys-panel').forEach(function(p){
     var type=p.getAttribute('data-sys');
     var scopeEl=p.querySelector('[data-f="scope"]'); var scope=scopeEl?(scopeEl.value||'').trim():'';
     var services=Array.prototype.slice.call(p.querySelectorAll('[data-role="svc"] input:checked')).map(function(c){return c.getAttribute('data-svc');});
-    systems.push({ type:type, typeName:mcTypeName(type), occupancy:occupancy, txn:txn, term:term, agrNum:agrNum, agrDate:agrDate, comm:comm, services:services, sites:sites, perSite:null, priceTotal:0, chargeTotal:0, price:price, charge:charge, freq:freq, scope:scope });
+    systems.push({ type:type, typeName:mcTypeName(type), occupancy:occupancy, txn:txn, term:term, agrNum:agrNum, agrDate:agrDate, comm:comm, services:services, sites:sites, perSite:null, priceTotal:0, chargeTotal:0, price:price, charge:charge, freq:freq, scope:scope, resSvc:resSvc });
   });
   return systems;
 }
@@ -12697,7 +12753,8 @@ function mcReadAgreement(card){
     txn:v('txn'), term:v('term'), agrNum:v('agrNum'), agrDate:v('agrDate'),
     comm:comm, services:services, sites:sites,
     perSite:perSite, priceTotal:priceTotal, chargeTotal:chargeTotal,
-    price:v('price'), charge:v('charge'), freq:v('freq')||'monthly', scope:v('scope')
+    price:v('price'), charge:v('charge'), freq:v('freq')||'monthly', scope:v('scope'),
+    resSvc:mcReadResSvc(card)
   };
 }
 
@@ -13146,6 +13203,7 @@ function mcBuildCombinedDoc(agrs, cust, logo){
     html+='<div class="fa-scope-box" style="border:1px solid #e0e0e0;border-radius:3px;background:#fafaf8;padding:11px 14px;font-size:10.5px;color:#333;line-height:1.7;margin-bottom:10px;min-height:60px;">'+scopeHtml+'</div>';
   });
   html+='</div>';
+  if(first.resSvc) html+=mcResSvcDocHTML(first.resSvc);
   html+='<div class="fa-section fa-sig-section"><div class="fa-section-head"><span class="fa-section-num">&sect;5</span><span class="fa-section-title">Pricing &amp; Signatures</span></div>'+
     '<table class="fa-budget-table" style="margin-bottom:9px;"><tbody>'+
       '<tr><td style="width:48%">Total Sale &amp; Installation Price</td><td>'+mcMoneyOrBlank(first.price)+' <span style="font-family:\'DM Sans\',sans-serif;font-weight:400;color:#777;">(including estimated sales tax)</span></td></tr>'+
