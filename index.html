@@ -4938,6 +4938,7 @@ function calcRMR(totalCosts, gmTarget) {
 }
 
 function calc() {
+  if (typeof updateResAllow === 'function') updateResAllow(); // keep the allowance row in step with Site Type
   const sysType = $('systemType') ? $('systemType').value : '';
   const isTMCalc = sysType === 'Time & Material Only' || sysType === 'Material Only' || sysType === 'Budget Estimate' || sysType === 'Flat Rate Estimate';
   const mMonitoring = COST_IDS.reduce((s,id) => s + num(id), 0);
