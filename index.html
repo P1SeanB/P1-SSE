@@ -2059,6 +2059,7 @@
           <div class="cb-row"><input type="checkbox" id="cb-honeywell" onchange="toggleCB('honeywell',13.00)"><label class="cb-name" id="lbl-honeywell" for="cb-honeywell">Honeywell Communicator</label><span class="cb-value" id="val-honeywell">$0.00</span><input type="hidden" id="honeywell" value="0"></div>
           <div class="cb-row"><input type="checkbox" id="cb-teleguard" onchange="toggleCB('teleguard',25.00)"><label class="cb-name" id="lbl-teleguard" for="cb-teleguard">Telguard Communicator</label><span class="cb-value" id="val-teleguard">$0.00</span><input type="hidden" id="teleguard" value="0"></div>
           <div class="cb-row"><input type="checkbox" id="cb-br" onchange="document.getElementById('cb-br').dataset.userSet='1'; toggleCB('br',6.00)"><label class="cb-name" id="lbl-br" for="cb-br">BuildingReports.com</label><span class="cb-value" id="val-br">$0.00</span><input type="hidden" id="br" value="0"></div>
+          <div class="cb-row" id="row-resallow" style="display:none;"><input type="checkbox" id="cb-resallow" onchange="document.getElementById('cb-resallow').dataset.userSet='1'; toggleResAllow()"><label class="cb-name" id="lbl-resallow" for="cb-resallow">Residential Service Allowance (2 hrs/yr, 3-year term)</label><input type="text" id="resallow-rate" value="35.00" title="Monthly fee ($)" style="width:64px;margin-left:6px;font-size:11px;" oninput="toggleResAllow()" onchange="toggleResAllow()"><span class="cb-value" id="val-resallow">$0.00</span><input type="hidden" id="resallow" value="0"></div>
           <div class="cb-row" id="row-sfburg"><input type="checkbox" id="cb-sfburg" onchange="document.getElementById('cb-sfburg').dataset.userSet='1'; toggleSFBurg()"><label class="cb-name" id="lbl-sfburg" for="cb-sfburg">SF Burg permit</label><span class="cb-value" id="val-sfburg">$0.00</span><input type="hidden" id="sfburg" value="0"></div>
           <div class="cb-row"><input type="checkbox" id="cb-ulcerts" onchange="document.getElementById('cb-ulcerts').dataset.userSet='1'; toggleCB('ulcerts',P1_RATES.ulCerts)"><label class="cb-name" id="lbl-ulcerts" for="cb-ulcerts">UL certs</label><span class="cb-value" id="val-ulcerts">$0.00</span><input type="hidden" id="ulcerts" value="0"></div>
           <div class="cb-row" id="row-bosch"><input type="checkbox" id="cb-bosch" onchange="toggleBosch()"><label class="cb-name" id="lbl-bosch" for="cb-bosch">Bosch Cloud</label><span class="cb-value" id="val-bosch">$0.00</span><input type="hidden" id="bosch" value="0"></div>
@@ -4144,7 +4145,7 @@ const money = v => {
 };
 const pct = v => (v * 100).toFixed(1) + '%';
 
-const COST_IDS = ['gcs','alarmcom','connectone','connectone-addon','connectone-sms-val','alarmnet','bosch','access','honeywell','teleguard','br','sfburg','ulcerts','customMonCost'];
+const COST_IDS = ['gcs','alarmcom','connectone','connectone-addon','connectone-sms-val','alarmnet','bosch','access','honeywell','teleguard','br','resallow','sfburg','ulcerts','customMonCost'];
 
 
 async function lookupZip(zip) {
@@ -5706,6 +5707,7 @@ function copyQuote() {
     { id: 'honeywell',  label: 'Honeywell Communicator' },
     { id: 'teleguard',  label: 'Cellular/IP Path of Communication Services' },
     { id: 'br',         label: 'BuildingReports.com User Portal Access' },
+    { id: 'resallow',   label: 'Residential Service Allowance (2 hrs/yr, 3-year term)' },
     { id: 'sfburg',     label: 'San Francisco City Alarm Permit' },
     { id: 'ulcerts',    label: 'Annual UL Certificate Issuance' },
     { id: 'bosch',      label: 'Bosch Cloud' },
@@ -7528,7 +7530,7 @@ function gatherEstimateData() {
   });
 
   // Checkboxes
-  var cbs = ['cb-honeywell','cb-teleguard','cb-br','cb-sfburg','cb-ulcerts','cb-bosch',
+  var cbs = ['cb-honeywell','cb-teleguard','cb-br','cb-resallow','cb-sfburg','cb-ulcerts','cb-bosch',
              'cb-gcs-access','cb-alarmcom-enable','cb-connectone','cb-alarmnet',
              'gcs-other-fire','gcs-other-burg','gcs-other-res',
              'cb-nfpa','cb-pm','cb-pm-av-other',
@@ -8410,6 +8412,21 @@ function toggleBosch() {
   calc();
 }
 
+// Residential Service Allowance monthly fee, from the Quote Builder rate field (default 35.00)
+function resAllowRate(){
+  var el=document.getElementById('resallow-rate');
+  var n=parseFloat(String(el?el.value:'').replace(/[^0-9.]/g,''));
+  return isNaN(n)?35.00:n;
+}
+function toggleResAllow(){ toggleCB('resallow', resAllowRate()); }
+// Residential Service Allowance is offered only when the estimate's Site Type is Residential
+function updateResAllow(){
+  var st=(document.getElementById('siteType')||{}).value||'';
+  var row=document.getElementById('row-resallow'), cb=document.getElementById('cb-resallow');
+  var res = st==='Residential';
+  if(row) row.style.display = res ? '' : 'none';
+  if(!res && cb && cb.checked){ cb.checked=false; toggleCB('resallow', resAllowRate()); }
+}
 function toggleCB(id, rate) {
   const checked = document.getElementById('cb-' + id).checked;
   const val = checked ? rate : 0;
@@ -8682,7 +8699,7 @@ function calcFireInsp() {
   }
   calc();
 }
-const OTHER_MONTHLY_IDS = ['honeywell','teleguard','br','sfburg','ulcerts'];
+const OTHER_MONTHLY_IDS = ['honeywell','teleguard','br','resallow','sfburg','ulcerts'];
 
 function resetCB(id) {
   const cb = document.getElementById('cb-' + id); if(cb) cb.checked = false;
@@ -8963,7 +8980,7 @@ $('svcGMSlider').addEventListener('input', calc);
 const avMaintSliderEl = document.getElementById('avMaintGMSlider'); if(avMaintSliderEl) avMaintSliderEl.addEventListener('input', calc);
 $('subMarkupSlider').addEventListener('input', calc);
 $('laborRateSlider').addEventListener('input', calc);
-$('siteType').addEventListener('change', () => { updateMonthlyCostsVisibility(); updateGCS(); updateSFBurgRate(); updateULCerts(); updateSFBurg(); updateADCPanel(); filterADCOptions(); updateFireFields(); updateAVCommercialChecks(); calc(); });
+$('siteType').addEventListener('change', () => { updateResAllow(); updateMonthlyCostsVisibility(); updateGCS(); updateSFBurgRate(); updateULCerts(); updateSFBurg(); updateADCPanel(); filterADCOptions(); updateFireFields(); updateAVCommercialChecks(); calc(); });
 
 function rebuildDropdowns() {
   // Re-inject the pricing menus that were stripped from the file, from Supabase.
@@ -9184,6 +9201,7 @@ function generateCustomerQuote() {
     { id: 'honeywell',  label: 'Honeywell Communicator' },
     { id: 'teleguard',  label: 'Cellular/IP Path of Communication Services' },
     { id: 'br',         label: 'BuildingReports.com User Portal Access' },
+    { id: 'resallow',   label: 'Residential Service Allowance (2 hrs/yr, 3-year term)' },
     { id: 'sfburg',     label: 'San Francisco City Alarm Permit' },
     { id: 'ulcerts',    label: 'Annual UL Certificate Issuance' },
     { id: 'bosch',      label: 'Bosch Cloud' },
@@ -12414,36 +12432,31 @@ function mcRenumberAgreements(){
     c.querySelector('[data-role="badge"]').textContent= num ? ('AGREEMENT #'+num) : ('AGREEMENT '+(i+1));
   });
 }
-// ── Residential Service Allowance (monitoring agreement option; residential occupancy only) ──
-// Not an SLA. Two hours per agreement year, 3-year term, fixed monthly fee.
+// ── Residential Service Allowance: a service option on residential burglar agreements ──
+// Not an SLA. Two hours per agreement year; 3-year term; fixed monthly fee.
+// The monthly fee is set in the Quote Builder ("Other monthly") and printed on the agreement.
+var MC_RES_SVC_LABEL='Residential Service Allowance (2 hrs/yr, 3-year term)';
 var MC_RES_SVC_YEARS=3;
-function mcResSvcHTML(id){
-  return '<div data-role="ressvc" style="display:none;border:1px solid var(--border);border-left:3px solid #2a7ab8;border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px;">'+
-    '<label class="mc-svc-item" style="font-weight:600;"><input type="checkbox" data-f="resSvcOn" onchange="mcResSvcToggle(this)"> Residential Service Allowance (2 hours per year, 3-year term)</label>'+
-    '<div data-role="ressvc-fields" style="display:none;">'+
-      '<div class="sla-grid3" style="margin-top:8px;">'+
-        '<div class="sla-field"><label>Monthly Fee ($, fixed for the 3-year term)</label><input type="text" data-f="resSvcFee" value="35.00"></div>'+
-      '</div>'+
-      '<div style="font-size:11px;color:var(--text3);margin-top:4px;">Selecting this option sets the term to 3 Years. Parts and time beyond two hours are billed separately.</div>'+
-    '</div>'+
-  '</div>';
+// Lock the term to 3 Years while the allowance is selected on a residential card; unlock otherwise.
+function mcResSvcSync(card){
+  var term=card.querySelector('[data-f="term"]'); if(!term) return;
+  var occ=card.querySelector('[data-f="occupancy"]');
+  var on=!!card.querySelector('[data-role="svc"] input[data-svc="'+MC_RES_SVC_LABEL+'"]:checked');
+  if(on && occ && occ.value==='Residential'){ term.value='3 Years'; term.disabled=true; }
+  else { term.disabled=false; }
 }
-function mcResSvcToggle(cb){
-  var card=cb.closest('.mc-card'); if(!card) return;
-  var term=card.querySelector('[data-f="term"]');
-  var fields=card.querySelector('[data-role="ressvc-fields"]');
-  if(cb.checked){ if(term){ term.value='3 Years'; term.disabled=true; } }
-  else if(term){ term.disabled=false; }
-  if(fields) fields.style.display=cb.checked?'':'none';
-}
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t && t.matches && t.matches('input[data-svc]') && t.getAttribute('data-svc')===MC_RES_SVC_LABEL){
+    var card=t.closest('.mc-card'); if(card) mcResSvcSync(card);
+  }
+});
 function mcReadResSvc(card){
-  var cb=card.querySelector('[data-f="resSvcOn"]');
-  var occEl=card.querySelector('[data-f="occupancy"]');
-  if(!cb || !cb.checked) return null;
-  if(!occEl || occEl.value!=='Residential') return null; // allowance is residential only
-  var fe=card.querySelector('[data-f="resSvcFee"]');
-  var fee=parseFloat(String(fe?fe.value:'').replace(/[^0-9.]/g,''))||0;
-  return { years:MC_RES_SVC_YEARS, fee:fee };
+  var occ=card.querySelector('[data-f="occupancy"]');
+  if(!occ || occ.value!=='Residential') return null;
+  var on=card.querySelector('[data-role="svc"] input[data-svc="'+MC_RES_SVC_LABEL+'"]:checked');
+  if(!on) return null;
+  return { years:MC_RES_SVC_YEARS, fee:resAllowRate() };
 }
 function mcResSvcDocHTML(rs){
   var terms=[
@@ -12497,7 +12510,6 @@ function mcAgreementHTML(id){
     '<div class="sla-field"><label>Service Charge ($)</label><input type="text" data-f="charge" placeholder="0.00"></div>'+
     '<div class="sla-field"><label>Billing Frequency</label><select data-f="freq"><option value="monthly" selected>Monthly</option><option value="quarterly">Quarterly</option><option value="annual">Annual (prepaid)</option></select></div>'+
   '</div>'+
-  mcResSvcHTML(id)+
   '<div class="mc-sub-label">Systems Covered</div>'+
   '<div data-role="systems"><div class="mc-sys-empty" style="font-size:11px;color:var(--text3);font-style:italic;">Select one or more systems above to configure services and scope.</div></div>';
 }
@@ -12529,7 +12541,8 @@ var MC_SERVICES = {
     {l:'Image / Video Central Station Monitoring'},
     {l:'User Mobile Application & Portal'},
     {l:'Full Service (parts & labor)'},
-    {l:'Service — Time & Material Basis'}
+    {l:'Service — Time & Material Basis'},
+    {l:'Residential Service Allowance (2 hrs/yr, 3-year term)'}
   ],
   fire: [
     {l:'Fire Alarm Monitoring', d:true},
@@ -12651,9 +12664,6 @@ function mcToggleType(id,type){
 function mcOnOccupancyChange(id){
   var card=document.querySelector('#mc-agreements-list .mc-card[data-agrid="'+id+'"]'); if(!card) return;
   var occ=card.querySelector('[data-f="occupancy"]').value;
-  var rsBox=card.querySelector('[data-role="ressvc"]');
-  if(rsBox){ rsBox.style.display=(occ==='Residential')?'':'none';
-    if(occ!=='Residential'){ var rsCb=rsBox.querySelector('[data-f="resSvcOn"]'); if(rsCb&&rsCb.checked){ rsCb.checked=false; mcResSvcToggle(rsCb); } } }
   // Burglar service options differ by occupancy (residential adds the fire add-on), so re-render that panel
   var bpanel=card.querySelector('.mc-sys-panel[data-sys="burglar"]');
   if(bpanel){
@@ -12661,6 +12671,7 @@ function mcOnOccupancyChange(id){
     var prev={}; svc.querySelectorAll('input[data-svc]').forEach(function(cb){ prev[cb.getAttribute('data-svc')]=cb.checked; });
     svc.innerHTML=mcServiceSet('burglar', occ).map(function(s){ var checked=(s.l in prev)?prev[s.l]:!!s.d; return '<label class="mc-svc-item"><input type="checkbox" data-svc="'+mcEsc(s.l)+'"'+(checked?' checked':'')+'>'+mcEsc(s.l)+'</label>'; }).join('');
   }
+  mcResSvcSync(card);
   mcRenumberAgrLabel(id);
   mcUpdateHeaderRevenue();
 }
