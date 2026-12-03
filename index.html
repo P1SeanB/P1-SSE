@@ -4145,7 +4145,7 @@ const money = v => {
 };
 const pct = v => (v * 100).toFixed(1) + '%';
 
-const COST_IDS = ['gcs','alarmcom','connectone','connectone-addon','connectone-sms-val','alarmnet','bosch','access','honeywell','teleguard','br','resallow','sfburg','ulcerts','customMonCost'];
+const COST_IDS = ['gcs','alarmcom','connectone','connectone-addon','connectone-sms-val','alarmnet','bosch','access','honeywell','teleguard','br','sfburg','ulcerts','customMonCost'];
 
 
 async function lookupZip(zip) {
@@ -4937,13 +4937,15 @@ function calcRMR(totalCosts, gmTarget) {
   return totalCosts / (12 * (1 - gmTarget));
 }
 
+const RES_SVC_HRS_PER_YR = 2; // Residential Service Allowance hours per agreement year (full use, worst case)
 function calc() {
   if (typeof updateResAllow === 'function') updateResAllow(); // keep the allowance row in step with Site Type
   const sysType = $('systemType') ? $('systemType').value : '';
   const isTMCalc = sysType === 'Time & Material Only' || sysType === 'Material Only' || sysType === 'Budget Estimate' || sysType === 'Flat Rate Estimate';
   const mMonitoring = COST_IDS.reduce((s,id) => s + num(id), 0);
   const inspHours = num('inspHours');
-  const inspCost = inspHours * P1_RATES.laborCostPerHr;           // cost basis from rates config
+  const resAllowMoLabor = num('resallow');
+  const inspCost = inspHours * P1_RATES.laborCostPerHr + (resAllowMoLabor > 0 ? RES_SVC_HRS_PER_YR * P1_RATES.laborCostPerHr : 0);           // cost basis from rates config
   const ohRate    = parseFloat($('overheadRate').value);
   const svcGM        = parseInt($('svcGMSlider').value) / 100;
   const subMarkup    = parseInt($('subMarkupSlider').value) / 100;
@@ -4966,7 +4968,7 @@ function calc() {
   const instLaborMarginPct  = instLaborBilledAmt > 0 ? instLaborGP / instLaborBilledAmt : null;
   const customGMSlider = document.getElementById('customGMSlider');
   const customGM = customGMSlider ? parseInt(customGMSlider.value) / 100 : svcGM;
-  const inspBilled = inspHours * laborRate;   // billed at slider rate
+  const inspBilled = inspHours * laborRate + resAllowMoLabor * 12;   // billed at slider rate; allowance fee is labor revenue
   $('inspCost').value = inspCost > 0 ? inspCost.toFixed(2) : '';
   const annualSub     = num('annualSub');
   const avMaint       = num('avMaintenance');  // A/V annual maintenance cost
@@ -5599,8 +5601,8 @@ function copyQuote() {
   const mMonitoring   = COST_IDS.reduce((s,id) => s + num(id), 0);
   const inspHoursCopy = num('inspHours');
   const laborRateCopy = parseInt($('laborRateSlider').value);
-  const inspCost      = inspHoursCopy * P1_RATES.laborCostPerHr;
-  const inspBilledCopy= inspHoursCopy * laborRateCopy;
+  const inspCost      = inspHoursCopy * P1_RATES.laborCostPerHr + (num('resallow') > 0 ? RES_SVC_HRS_PER_YR * P1_RATES.laborCostPerHr : 0);
+  const inspBilledCopy= inspHoursCopy * laborRateCopy + num('resallow') * 12;
   const annualSub     = num('annualSub');
   const avMaint       = num('avMaintenance');
   const avMaintGM     = document.getElementById('avMaintGMSlider') ? parseInt($('avMaintGMSlider').value)/100 : 0.53;
