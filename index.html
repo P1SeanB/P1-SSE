@@ -15569,6 +15569,10 @@ document.addEventListener('click', function(e){
     // the agreement is the deliverable on both tabs, so it keeps the orange
     toHeader(slaProp,false); toHeader(slaAgr,true); toHeader(mcAgr,true);
 
+    // terms editors and their badges join the same slot; each shows only on its own tab
+    var slaBadge=document.getElementById('sla-terms-badge'), mcBadge=document.getElementById('mc-terms-badge');
+    [slaBadge,mcBadge].forEach(function(s){ if(s) wrap.insertBefore(s, slaProp); });
+
     // resets join the menu above the divider, beside Clear All / Clear Systems
     function toMenu(btn){
       if(!btn) return;
@@ -15588,12 +15592,67 @@ document.addEventListener('click', function(e){
     }
     function sync(){
       var m=mode();
-      function show(el,on){ if(el) el.style.display = on ? '' : 'none'; }
+      function show(el,on){ if(!el) return; if(on) el.style.removeProperty('display'); else el.style.setProperty('display','none','important'); }
       show(slaProp, m==='sla'); show(slaAgr, m==='sla');
       show(mcAgr,   m==='mc');
       show(slaRst,  m==='sla'); show(mcRst,  m==='mc');
+      if(slaBadge && m!=='sla') slaBadge.style.display='none';
+      if(mcBadge && m!=='mc') mcBadge.style.display='none';
       // the in-panel bars are empty now
       slaBar.style.display='none'; mcBar.style.display='none';
+    }
+    var orig=window.switchView;
+    if(typeof orig==='function'){
+      window.switchView=function(){ var r=orig.apply(this,arguments); try{ sync(); }catch(e){} return r; };
+    }
+    sync(); setInterval(sync,700);
+    return true;
+  }
+  var t=setInterval(function(){ if(build()) clearInterval(t); },300);
+})();
+</script>
+
+<script id="p1-terms-menu">
+(function(){
+  /* The Edit Terms buttons live in the in-panel bars, which the generate script
+     hides. They move into the Data / Tools menu instead, and each one shows
+     only on its own tab. */
+  function find(bar,fn){
+    var bs=bar.querySelectorAll('button');
+    for(var i=0;i<bs.length;i++){
+      if(new RegExp('^\\s*'+fn+'\\s*\\(').test(bs[i].getAttribute('onclick')||'')) return bs[i];
+    }
+    return null;
+  }
+  function build(){
+    var menu=document.querySelector('.p1-dt .p1-dt-menu');
+    var slaBar=document.querySelector('#sla-view .sla-print-bar');
+    var mcBar =document.querySelector('#mc-view .sla-print-bar');
+    if(!menu||!slaBar||!mcBar) return false;
+    if(menu.querySelector('[data-terms-item]')) return true;
+    var s=find(slaBar,'termsOpenEditor'), m=find(mcBar,'termsOpenMcEditor');
+    if(!s||!m) return false;
+    var sep=document.createElement('div'); sep.className='p1-dt-sep';
+    menu.appendChild(sep);
+    [s,m].forEach(function(b){
+      b.setAttribute('data-terms-item','1');
+      b.className=''; b.style.cssText='';
+      menu.appendChild(b);
+      b.addEventListener('click',function(){
+        setTimeout(function(){ var w=document.querySelector('.p1-dt'); if(w) w.classList.remove('on'); },0);
+      });
+    });
+    function mode(){
+      var a=document.getElementById('sla-view'), c=document.getElementById('mc-view');
+      if(a && a.classList.contains('active')) return 'sla';
+      if(c && c.classList.contains('active')) return 'mc';
+      return 'qb';
+    }
+    function tshow(el,on){ if(on) el.style.removeProperty('display'); else el.style.setProperty('display','none','important'); }
+    function sync(){
+      var md=mode();
+      tshow(s, md==='sla'); tshow(m, md==='mc');
+      sep.style.display = md==='qb' ? 'none' : '';
     }
     var orig=window.switchView;
     if(typeof orig==='function'){
