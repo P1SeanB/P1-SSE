@@ -3476,6 +3476,8 @@
 <div id="mc-view">
   <div class="sla-print-bar">
     <button class="sla-btn-secondary" onclick="mcResetFields()">Reset Contract Fields</button>
+    <button class="sla-btn-secondary" onclick="termsOpenMcEditor()">Edit Monitoring Terms</button>
+    <span id="mc-terms-badge" style="display:none;align-items:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.04em;color:#b45309;background:#fef3c7;border:1px solid #f59e0b;padding:4px 9px;border-radius:10px;white-space:nowrap;"></span>
     <button class="sla-btn-print" onclick="mcGenerate()">Generate Agreement(s)</button>
   </div>
 
@@ -11888,6 +11890,7 @@ function slaUpdateTermBadge(){
   var pk=(slaActivePkg()||{}).key; var n=slaTermOverrideCount(pk);
   b.style.display=n?'inline-flex':'none';
   b.textContent='Custom terms: '+n+' edited';
+  if(typeof mcUpdateTermBadge==='function') mcUpdateTermBadge();
 }
 function termsOpenEditor(){
   var old=document.getElementById('terms-editor-modal'); if(old) old.remove();
@@ -13179,6 +13182,119 @@ function mcBuildAgreementDoc(d, cust, logo){
 }
 
 // ── Combined general terms (merged flags across all selected service types, printed once) ──
+// ── Monitoring terms: overrides grouped by the card's system group ──
+// Fire wins when present; otherwise alarm (burglar / two-way); then access control; then video.
+var MC_TERM_GROUP_LABELS = { fire:'Fire alarm', alarm:'Intrusion / two-way', ac:'Access control (hosted)', video:'Video surveillance' };
+function mcBuildCtx(agrs){
+  var ctx={ anyBurglar:false, anyFire:false, anyAC:false, anyVideo:false, anyVideoMon:false, anyTwoWay:false };
+  agrs.forEach(function(d){
+    if(d.type==='burglar'){ ctx.anyBurglar=true; if(mcHasFireAddon(d)) ctx.anyFire=true; }
+    else if(d.type==='fire') ctx.anyFire=true;
+    else if(d.type==='twoway') ctx.anyTwoWay=true;
+    else if(d.type==='ac') ctx.anyAC=true;
+    else if(d.type==='video'){ ctx.anyVideo=true; if(mcHas(d.services,'Central Station Video')||mcHas(d.services,'Video Monitoring')||mcHas(d.services,'Verification')) ctx.anyVideoMon=true; }
+  });
+  return ctx;
+}
+function mcTermGroup(ctx){
+  if(ctx.anyFire) return 'fire';
+  if(ctx.anyBurglar||ctx.anyTwoWay) return 'alarm';
+  if(ctx.anyAC) return 'ac';
+  return 'video';
+}
+function mcGroupOverrides(group){ var o=window._termOverrides; return (o && o.mc && o.mc[group]) || {}; }
+function mcApplyTermOverrides(list, group){
+  var ov=mcGroupOverrides(group);
+  return list.map(function(it){
+    var k=termsHtmlToText(it[0]);
+    return [it[0], Object.prototype.hasOwnProperty.call(ov,k) ? ov[k] : it[1]];
+  });
+}
+function mcPresentGroups(){
+  var seen={}, out=[];
+  Array.from(document.querySelectorAll('#mc-agreements-list .mc-card')).forEach(function(card){
+    var systems=mcReadCard(card);
+    if(!systems.length) return;
+    var ctx=mcBuildCtx(systems), g=mcTermGroup(ctx);
+    if(!seen[g]){ seen[g]=ctx; out.push({group:g, ctx:ctx}); }
+  });
+  return out;
+}
+function mcUpdateTermBadge(){
+  var b=document.getElementById('mc-terms-badge'); if(!b) return;
+  var n=0; mcPresentGroups().forEach(function(x){ n+=Object.keys(mcGroupOverrides(x.group)).length; });
+  b.style.display=n?'inline-flex':'none';
+  b.textContent='Custom monitoring terms: '+n+' edited';
+}
+function termsOpenMcEditor(){
+  var old=document.getElementById('terms-editor-modal'); if(old) old.remove();
+  var groups=mcPresentGroups();
+  if(!groups.length){ alert('Add a monitoring agreement with at least one system selected first.'); return; }
+  var m=document.createElement('div'); m.id='terms-editor-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;';
+  var opts=groups.map(function(x){ return '<option value="'+x.group+'">'+MC_TERM_GROUP_LABELS[x.group]+'</option>'; }).join('');
+  m.innerHTML='<div style="background:#fff;border-radius:8px;max-width:840px;width:100%;max-height:90vh;display:flex;flex-direction:column;font-family:DM Sans,sans-serif;">'+
+    '<div style="padding:14px 18px;border-bottom:1px solid #e0e0e0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">'+
+      '<strong style="font-size:15px;">Monitoring Terms Editor</strong>'+
+      '<label style="font-size:12px;color:#444;">System group <select id="mc-ed-group" onchange="termsEditorMcRender()" style="margin-left:4px;">'+opts+'</select></label>'+
+      '<span style="font-size:11px;color:#666;">Only groups on the current agreements are listed.</span></div>'+
+    '<div style="padding:8px 18px;font-size:11px;color:#7a4a00;background:#fff8e6;">Terms that fill in from the agreement (warranty length, dispatch wording, device names) show the text for the current agreement. Saving keeps that text fixed.</div>'+
+    '<div id="mc-ed-body" style="padding:14px 18px;overflow-y:auto;flex:1;"></div>'+
+    '<div style="padding:12px 18px;border-top:1px solid #e0e0e0;display:flex;gap:8px;justify-content:space-between;">'+
+      '<button type="button" onclick="termsEditorMcResetGroup()" style="background:none;border:1px solid #bbb;padding:7px 12px;border-radius:4px;cursor:pointer;">Reset this group to default</button>'+
+      '<div style="display:flex;gap:8px;"><button type="button" onclick="termsEditorClose()" style="background:none;border:1px solid #bbb;padding:7px 14px;border-radius:4px;cursor:pointer;">Cancel</button>'+
+      '<button type="button" onclick="termsEditorMcSave()" style="background:#e8620a;color:#fff;border:none;padding:7px 16px;border-radius:4px;cursor:pointer;font-weight:600;">Save terms</button></div></div>'+
+    '</div>';
+  document.body.appendChild(m);
+  termsEditorMcRender();
+}
+function termsEditorMcRender(){
+  var body=document.getElementById('mc-ed-body'); if(!body) return;
+  var sel=document.getElementById('mc-ed-group'); var group=sel.value;
+  var entry=mcPresentGroups().filter(function(x){ return x.group===group; })[0];
+  if(!entry){ body.innerHTML=''; return; }
+  var defaults=mcGeneralTermsCtx(entry.ctx);
+  window._mcEdDefaults=defaults;
+  var effective=mcApplyTermOverrides(defaults, group);
+  var ov=mcGroupOverrides(group);
+  body.innerHTML=effective.map(function(it,i){
+    var k=termsHtmlToText(defaults[i][0]);
+    var edited=Object.prototype.hasOwnProperty.call(ov,k);
+    var val=termsHtmlToText(it[1]);
+    return '<div style="margin-bottom:12px;border:1px solid '+(edited?'#e8620a':'#e0e0e0')+';border-radius:4px;padding:10px 12px;">'+
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">'+
+        '<span style="font-family:DM Mono,monospace;font-size:11px;font-weight:600;letter-spacing:.03em;">'+k+'</span>'+
+        (edited?'<span style="font-size:10px;font-weight:700;color:#fff;background:#e8620a;border-radius:9px;padding:2px 8px;">EDITED</span>':'')+
+        '<button type="button" onclick="termsEditorMcResetOne('+i+')" style="margin-left:auto;font-size:11px;background:none;border:none;color:#2563eb;cursor:pointer;">Reset this term</button></div>'+
+      '<textarea data-idx="'+i+'" rows="3" style="width:100%;font-size:12px;font-family:inherit;padding:6px;box-sizing:border-box;">'+val.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>';
+  }).join('');
+}
+function termsEditorMcResetOne(i){
+  var ta=document.querySelector('#mc-ed-body textarea[data-idx="'+i+'"]');
+  if(ta && window._mcEdDefaults) ta.value=termsHtmlToText(window._mcEdDefaults[i][1]);
+}
+function termsEditorMcResetGroup(){
+  if(!window.confirm('Reset all monitoring terms for this system group to the standard language? Unsaved edits will be lost.')) return;
+  var group=document.getElementById('mc-ed-group').value;
+  if(window._termOverrides.mc) delete window._termOverrides.mc[group];
+  slaUpdateTermBadge(); termsEditorMcRender();
+}
+function termsEditorMcSave(){
+  var group=document.getElementById('mc-ed-group').value;
+  var defaults=window._mcEdDefaults || [];
+  window._termOverrides.mc=window._termOverrides.mc||{};
+  var ov=Object.assign({}, window._termOverrides.mc[group]||{});
+  document.querySelectorAll('#mc-ed-body textarea[data-idx]').forEach(function(ta){
+    var item=defaults[Number(ta.getAttribute('data-idx'))]; if(!item) return;
+    var k=termsHtmlToText(item[0]);
+    var plain=ta.value.trim();
+    if(plain && plain!==termsHtmlToText(item[1])) ov[k]=termsTextToHtml(plain); else delete ov[k];
+  });
+  if(Object.keys(ov).length) window._termOverrides.mc[group]=ov; else delete window._termOverrides.mc[group];
+  slaUpdateTermBadge();
+  termsEditorClose();
+}
+
 function mcGeneralTermsCtx(ctx){
   var anyFire=ctx.anyFire, anyAC=ctx.anyAC, anyVideo=ctx.anyVideo;
   var anyAlarm=ctx.anyBurglar||ctx.anyFire||ctx.anyTwoWay;
@@ -13232,14 +13348,7 @@ function mcGeneralTermsCtx(ctx){
 function mcBuildCombinedDoc(agrs, cust, logo){
   function b(s){ return mcBlank(s); }
   var single = agrs.length===1;
-  var ctx={ anyBurglar:false, anyFire:false, anyAC:false, anyVideo:false, anyVideoMon:false, anyTwoWay:false };
-  agrs.forEach(function(d){
-    if(d.type==='burglar'){ ctx.anyBurglar=true; if(mcHasFireAddon(d)) ctx.anyFire=true; }
-    else if(d.type==='fire') ctx.anyFire=true;
-    else if(d.type==='twoway') ctx.anyTwoWay=true;
-    else if(d.type==='ac') ctx.anyAC=true;
-    else if(d.type==='video'){ ctx.anyVideo=true; if(mcHas(d.services,'Central Station Video')||mcHas(d.services,'Video Monitoring')||mcHas(d.services,'Verification')) ctx.anyVideoMon=true; }
-  });
+  var ctx=mcBuildCtx(agrs);
   agrs.forEach(function(d){ d._withFire=ctx.anyFire; d._withTwoWay=ctx.anyTwoWay; });
   var first=agrs[0];
   var agrNum=first.agrNum;
@@ -13308,7 +13417,7 @@ function mcBuildCombinedDoc(agrs, cust, logo){
     '<div style="border:1px solid #e0e0e0;border-radius:3px;overflow:hidden;"><ul class="fa-tc-list">';
   sc.forEach(function(it){ html+='<li><span class="fa-tc-num">'+it[0]+'</span><span>'+it[1]+'</span></li>'; });
   html+='</ul></div></div>';
-  var gt=mcGeneralTermsCtx(ctx);
+  var gt=mcApplyTermOverrides(mcGeneralTermsCtx(ctx), mcTermGroup(ctx));
   html+='<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">&sect;3</span><span class="fa-section-title">General Terms &amp; Conditions</span></div>'+
     '<div style="border:1px solid #e0e0e0;border-radius:3px;overflow:hidden;"><ul class="fa-tc-list">';
   gt.forEach(function(it){ html+='<li><span class="fa-tc-num">'+it[0]+'</span><span>'+it[1]+'</span></li>'; });
@@ -13355,6 +13464,8 @@ function mcGenerate(){
 
   var cards=Array.from(document.querySelectorAll('#mc-agreements-list .mc-card'));
   if(cards.length===0){ alert('Add at least one agreement first.'); return; }
+  var mcEdited=mcPresentGroups().reduce(function(n,x){ return n+Object.keys(mcGroupOverrides(x.group)).length; },0);
+  if(mcEdited && !confirm('Monitoring terms for these agreements are edited from the standard language. Generate with the edited terms?')) return;
 
   // Each card = one agreement. Its selected systems (Burglar/Video/AC) combine into one deduped
   // document; a Fire card is its own system and prints as its own agreement.
