@@ -2937,6 +2937,8 @@
   <div class="sla-print-bar">
     <button class="sla-btn-secondary" onclick="slaClearNonCustomer()">Reset SLA Fields</button>
     <button class="sla-btn-proposal" onclick="generateSLAProposal()">Generate Proposal</button>
+    <button class="sla-btn-secondary" onclick="termsOpenEditor()">Edit Terms</button>
+    <span id="sla-terms-badge" style="display:none;align-items:center;font-family:'DM Mono',monospace;font-size:10px;font-weight:700;letter-spacing:.04em;color:#b45309;background:#fef3c7;border:1px solid #f59e0b;padding:4px 9px;border-radius:10px;white-space:nowrap;"></span>
     <button class="sla-btn-print" onclick="generateSLAPrint()">Generate Agreement</button>
   </div>
 
@@ -5361,7 +5363,10 @@ function clearSystems() {
   // Preserve the shared sites/agreements/billing model through the clear
   const savedMC = (typeof mcSerialize === 'function') ? mcSerialize() : null;
   // Run full clear
+  var _keepTerms = window._termOverrides;
   clearForm();
+  window._termOverrides = _keepTerms;
+  if (typeof slaUpdateTermBadge === 'function') slaUpdateTermBadge();
   // Restore saved fields
   Object.entries(saved).forEach(([id, val]) => {
     const el = document.getElementById(id);
@@ -5375,6 +5380,8 @@ function clearSystems() {
 }
 
 function clearForm() {
+  window._termOverrides = {};
+  if (typeof slaUpdateTermBadge === 'function') slaUpdateTermBadge();
   if (typeof qtRestore === 'function') { try { qtRestore(null); } catch(e){} }
   // Reset system and site type dropdowns first
   // Reset budget labor detail toggle
@@ -7330,6 +7337,7 @@ function p1EstimateFileName() {
 
 function exportEstimate() {
   var data = gatherEstimateData();
+  data.termOverrides = window._termOverrides || {};
   data.custName   = (document.getElementById('custName')    ||{}).value || '(no customer)';
   data.estimator  = (document.getElementById('estimatorName')||{}).value || '(no estimator)';
   data.exportedAt = new Date().toLocaleString();
@@ -7764,6 +7772,8 @@ function p1ResetBeforeImport() {
 function restoreEstimateData(data) {
   p1ResetBeforeImport();
   window._importing = true; // suppress resetAllMonthlyServices for entire import
+  window._termOverrides = (data.termOverrides && typeof data.termOverrides === 'object') ? data.termOverrides : {};
+  setTimeout(function(){ if (typeof slaUpdateTermBadge === 'function') slaUpdateTermBadge(); }, 0);
 
   // STEP 1: Restore all plain fields
   if (data.fields) {
@@ -10983,6 +10993,7 @@ function slaSelectTier(card) {
   if (lbl) lbl.textContent = String(_slaPMVisits);
   slaRenderPackages();
   slaBudgetCalc();
+  slaUpdateTermBadge();
 }
 
 function slaClearNonCustomer() {
@@ -11486,6 +11497,21 @@ function parseDollar(s) {
 }
 
 // ── Shared data for the SLA proposal + agreement (all pricing from the T&M rate sheet) ──
+/* SLA General Terms defaults. Edited per package via the Terms Editor
+   (window._termOverrides.sla[packageKey][title]); the default here is used otherwise. */
+var SLA_STATIC_TERMS = [
+  ['MONITORING — SEPARATE AGREEMENT','Central station monitoring services are <strong>not</strong> included in or governed by this Agreement. Monitoring obligations are set forth exclusively in Customer\'s separate Point 1 Customer Installation, Monitoring &amp; Service Agreement.'],
+  ['EXCLUSIONS','This Agreement does not cover: (a) damage from misuse, abuse, negligence, acts of God, power surges, or unauthorized modifications; (b) failures caused by third-party providers including ISPs, carriers, or utilities; (c) consumable items including batteries beyond the first replacement per device per year, fobs, and cards; (d) additions, relocations, or system expansions, which require a separate change order; (e) false alarm fines or permits, which are Customer\'s sole responsibility; (f) painting, patching, or structural repairs.'],
+  ['LIMITATION OF LIABILITY','COMPANY\'S LIABILITY FOR ANY CLAIM ARISING FROM THIS AGREEMENT SHALL NOT EXCEED THE LESSER OF: (A) TOTAL FEES PAID BY CUSTOMER IN THE SIX (6) MONTHS PRECEDING THE CLAIM, OR (B) $1,500.00. IN NO EVENT SHALL COMPANY BE LIABLE FOR INDIRECT, INCIDENTAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES. THIS AGREEMENT COVERS UNSCHEDULED SERVICE &amp; REPAIR AND PREVENTIVE MAINTENANCE ONLY — COMPANY IS NOT AN INSURER.'],
+  ['INDEMNIFICATION','Customer shall indemnify and hold harmless Company and its personnel from claims, damages, and expenses (including reasonable attorneys\' fees) arising from: (a) Customer\'s breach of this Agreement; (b) negligence or misconduct of Customer or its agents; or (c) Customer\'s failure to provide safe, timely site access for scheduled or emergency service.'],
+  ['ACCESS &amp; COOPERATION','Customer shall provide Company\'s authorized personnel with reasonable access to all Covered Systems during business hours, and emergency access at any time. A knowledgeable on-site representative shall be available during scheduled PM visits. If access is unavailable at a scheduled visit time, a return trip fee may apply.'],
+  ['RATE ADJUSTMENTS','After the first year and no more than once per twelve (12) months, Company may adjust the service fee to reflect increases in the Bureau of Labor Statistics Consumer Price Index for urban consumers. Customer shall receive written notice of any adjustment and may terminate this Agreement within thirty (30) days of such notice if unwilling to accept the increase.'],
+  ['TERMINATION FOR CAUSE','Either party may terminate this Agreement for material breach upon thirty (30) days\' written notice if the breach remains uncured at the end of the notice period. Customer shall remain responsible for all fees accrued through the termination date.'],
+  ['ASSIGNMENT','Customer may not assign this Agreement without Company\'s prior written consent. Company may assign this Agreement in connection with a merger, acquisition, or asset sale. This Agreement binds the parties\' respective successors and permitted assigns.'],
+  ['GOVERNING LAW','This Agreement is governed by the laws of the State of California. Disputes shall be resolved by reference proceedings in Alameda County, California, under California Code of Civil Procedure §§638 et seq. No action may be brought more than one (1) year after accrual of the cause of action.'],
+  ['ENTIRE AGREEMENT','This Agreement constitutes the entire agreement between the parties regarding unscheduled service & repair, preventive maintenance, and response time commitments for the Covered Systems, and supersedes all prior understandings relating to such services. Modifications must be in writing and signed by authorized representatives of both parties.'],
+];
+
 var SLA_BUDGET_CLAUSE = 'The Annual Service Budget is based on a recommended mix of service hours for planning purposes only. Actual service will be billed against the budget at the T&amp;M rates in effect for the request type (General, Expedited, Emergency) and time classification of each call. Any unused budget is forfeited at the end of each agreement year. Service beyond the budget is billed at the published T&amp;M rates, and all package benefits remain in effect.';
 var SLA_PM_CLAUSE = 'Preventive maintenance labor is included in the annual commitment and does not draw down the Annual Service Budget.';
 var SLA_EARLY_TERM_CLAUSE = 'If this Agreement is terminated before the end of an agreement year, any service used beyond the budget amount paid to date will be billed at the published T&amp;M rates.';
@@ -11849,10 +11875,88 @@ function generateSLAProposal() {
   document.body.style.overflow = 'hidden';
 }
 
+// ── SLA Terms Editor: per-package overrides of the static General Terms ──
+window._termOverrides = window._termOverrides || {};
+function termsHtmlToText(s){ var t=document.createElement('textarea'); t.innerHTML=String(s); return t.value; }
+function termsTextToHtml(s){ return String(s).replace(/&(?!(amp|rsquo|lsquo|ldquo|rdquo|mdash|ndash|#\d+);)/g,'&amp;'); }
+function slaTermDefault(title){ var k=termsHtmlToText(title); for(var i=0;i<SLA_STATIC_TERMS.length;i++){ if(termsHtmlToText(SLA_STATIC_TERMS[i][0])===k) return SLA_STATIC_TERMS[i][1]; } return ''; }
+function slaTermOverrides(pkgKey){ var o=window._termOverrides; return (o && o.sla && o.sla[pkgKey]) || {}; }
+function slaTermFor(pkgKey,title){ var ov=slaTermOverrides(pkgKey), k=termsHtmlToText(title); return Object.prototype.hasOwnProperty.call(ov,k) ? ov[k] : slaTermDefault(title); }
+function slaTermOverrideCount(pkgKey){ return Object.keys(slaTermOverrides(pkgKey)).length; }
+function slaUpdateTermBadge(){
+  var b=document.getElementById('sla-terms-badge'); if(!b) return;
+  var pk=(slaActivePkg()||{}).key; var n=slaTermOverrideCount(pk);
+  b.style.display=n?'inline-flex':'none';
+  b.textContent='Custom terms: '+n+' edited';
+}
+function termsOpenEditor(){
+  var old=document.getElementById('terms-editor-modal'); if(old) old.remove();
+  var m=document.createElement('div'); m.id='terms-editor-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;';
+  var opts=['essential','priority','premier'].map(function(k){ return '<option value="'+k+'">'+slaPackage(k).name+'</option>'; }).join('');
+  m.innerHTML='<div style="background:#fff;border-radius:8px;max-width:840px;width:100%;max-height:90vh;display:flex;flex-direction:column;font-family:DM Sans,sans-serif;">'+
+    '<div style="padding:14px 18px;border-bottom:1px solid #e0e0e0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">'+
+      '<strong style="font-size:15px;">SLA Terms Editor</strong>'+
+      '<label style="font-size:12px;color:#444;">Package <select id="terms-ed-tier" onchange="termsEditorSwitch()" style="margin-left:4px;">'+opts+'</select></label>'+
+      '<span style="font-size:11px;color:#666;">Edited text is saved in the estimate export.</span></div>'+
+    '<div id="terms-ed-body" style="padding:14px 18px;overflow-y:auto;flex:1;"></div>'+
+    '<div style="padding:12px 18px;border-top:1px solid #e0e0e0;display:flex;gap:8px;justify-content:space-between;">'+
+      '<button type="button" onclick="termsEditorResetPackage()" style="background:none;border:1px solid #bbb;padding:7px 12px;border-radius:4px;cursor:pointer;">Reset this package to default</button>'+
+      '<div style="display:flex;gap:8px;"><button type="button" onclick="termsEditorClose()" style="background:none;border:1px solid #bbb;padding:7px 14px;border-radius:4px;cursor:pointer;">Cancel</button>'+
+      '<button type="button" onclick="termsEditorSave()" style="background:#e8620a;color:#fff;border:none;padding:7px 16px;border-radius:4px;cursor:pointer;font-weight:600;">Save terms</button></div></div>'+
+    '</div>';
+  document.body.appendChild(m);
+  document.getElementById('terms-ed-tier').value=(slaActivePkg()||{}).key||'priority';
+  termsEditorRender();
+}
+function termsEditorTier(){ var s=document.getElementById('terms-ed-tier'); return s?s.value:'priority'; }
+function termsEditorSwitch(){ termsEditorRender(); }
+function termsEditorRender(){
+  var body=document.getElementById('terms-ed-body'); if(!body) return;
+  var tier=termsEditorTier();
+  var ov=slaTermOverrides(tier);
+  body.innerHTML=SLA_STATIC_TERMS.map(function(it,i){
+    var title=termsHtmlToText(it[0]), edited=Object.prototype.hasOwnProperty.call(ov,title);
+    var val=termsHtmlToText(slaTermFor(tier,it[0]));
+    return '<div style="margin-bottom:12px;border:1px solid '+(edited?'#e8620a':'#e0e0e0')+';border-radius:4px;padding:10px 12px;">'+
+      '<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">'+
+        '<span style="font-family:DM Mono,monospace;font-size:11px;font-weight:600;letter-spacing:.03em;">'+title+'</span>'+
+        (edited?'<span style="font-size:10px;font-weight:700;color:#fff;background:#e8620a;border-radius:9px;padding:2px 8px;">EDITED</span>':'')+
+        '<button type="button" onclick="termsEditorResetOne('+i+')" style="margin-left:auto;font-size:11px;background:none;border:none;color:#2563eb;cursor:pointer;">Reset this term</button></div>'+
+      '<textarea data-idx="'+i+'" rows="3" style="width:100%;font-size:12px;font-family:inherit;padding:6px;box-sizing:border-box;">'+val.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</textarea></div>';
+  }).join('');
+}
+function termsEditorResetOne(i){
+  var ta=document.querySelector('#terms-ed-body textarea[data-idx="'+i+'"]');
+  if(ta) ta.value=termsHtmlToText(SLA_STATIC_TERMS[i][1]);
+}
+function termsEditorResetPackage(){
+  if(!window.confirm('Reset all terms for this package to the standard language? Unsaved edits will be lost.')) return;
+  var tier=termsEditorTier();
+  if(window._termOverrides.sla) delete window._termOverrides.sla[tier];
+  slaUpdateTermBadge(); termsEditorRender();
+}
+function termsEditorSave(){
+  var tier=termsEditorTier();
+  var ov={};
+  document.querySelectorAll('#terms-ed-body textarea[data-idx]').forEach(function(ta){
+    var item=SLA_STATIC_TERMS[Number(ta.getAttribute('data-idx'))];
+    var title=termsHtmlToText(item[0]);
+    var plain=ta.value.trim();
+    if(plain && plain!==termsHtmlToText(item[1])) ov[title]=termsTextToHtml(plain);
+  });
+  window._termOverrides.sla=window._termOverrides.sla||{};
+  if(Object.keys(ov).length) window._termOverrides.sla[tier]=ov; else delete window._termOverrides.sla[tier];
+  slaUpdateTermBadge();
+  termsEditorClose();
+}
+function termsEditorClose(){ var m=document.getElementById('terms-editor-modal'); if(m) m.remove(); }
+
 function generateSLAPrint() {
   slaSyncCustomer();
   if (!slaGuardBudget()) return;
   var D = slaDocData();
+  if (slaTermOverrideCount(D.pkg.key) && !window.confirm('This package has edited terms that differ from the standard language. Generate the agreement with the edited terms?')) return;
 
   // ── Helpers ──
   function tv(id) { var e=document.getElementById(id); return e?(e.textContent||'').trim():''; }
@@ -12100,16 +12204,16 @@ function generateSLAPrint() {
         : 'No Annual Service Budget is established under this Agreement. Unscheduled service &amp; repair is billed at the published T&amp;M rates for the request type and time classification of each call.')],
     ['PREVENTIVE MAINTENANCE', SLA_PM_CLAUSE],
     ['EARLY TERMINATION', SLA_EARLY_TERM_CLAUSE],
-    ['MONITORING — SEPARATE AGREEMENT','Central station monitoring services are <strong>not</strong> included in or governed by this Agreement. Monitoring obligations are set forth exclusively in Customer\'s separate Point 1 Customer Installation, Monitoring &amp; Service Agreement.'],
-    ['EXCLUSIONS','This Agreement does not cover: (a) damage from misuse, abuse, negligence, acts of God, power surges, or unauthorized modifications; (b) failures caused by third-party providers including ISPs, carriers, or utilities; (c) consumable items including batteries beyond the first replacement per device per year, fobs, and cards; (d) additions, relocations, or system expansions, which require a separate change order; (e) false alarm fines or permits, which are Customer\'s sole responsibility; (f) painting, patching, or structural repairs.'],
-    ['LIMITATION OF LIABILITY','COMPANY\'S LIABILITY FOR ANY CLAIM ARISING FROM THIS AGREEMENT SHALL NOT EXCEED THE LESSER OF: (A) TOTAL FEES PAID BY CUSTOMER IN THE SIX (6) MONTHS PRECEDING THE CLAIM, OR (B) $1,500.00. IN NO EVENT SHALL COMPANY BE LIABLE FOR INDIRECT, INCIDENTAL, CONSEQUENTIAL, OR PUNITIVE DAMAGES. THIS AGREEMENT COVERS UNSCHEDULED SERVICE &amp; REPAIR AND PREVENTIVE MAINTENANCE ONLY — COMPANY IS NOT AN INSURER.'],
-    ['INDEMNIFICATION','Customer shall indemnify and hold harmless Company and its personnel from claims, damages, and expenses (including reasonable attorneys\' fees) arising from: (a) Customer\'s breach of this Agreement; (b) negligence or misconduct of Customer or its agents; or (c) Customer\'s failure to provide safe, timely site access for scheduled or emergency service.'],
-    ['ACCESS &amp; COOPERATION','Customer shall provide Company\'s authorized personnel with reasonable access to all Covered Systems during business hours, and emergency access at any time. A knowledgeable on-site representative shall be available during scheduled PM visits. If access is unavailable at a scheduled visit time, a return trip fee may apply.'],
-    ['RATE ADJUSTMENTS','After the first year and no more than once per twelve (12) months, Company may adjust the service fee to reflect increases in the Bureau of Labor Statistics Consumer Price Index for urban consumers. Customer shall receive written notice of any adjustment and may terminate this Agreement within thirty (30) days of such notice if unwilling to accept the increase.'],
-    ['TERMINATION FOR CAUSE','Either party may terminate this Agreement for material breach upon thirty (30) days\' written notice if the breach remains uncured at the end of the notice period. Customer shall remain responsible for all fees accrued through the termination date.'],
-    ['ASSIGNMENT','Customer may not assign this Agreement without Company\'s prior written consent. Company may assign this Agreement in connection with a merger, acquisition, or asset sale. This Agreement binds the parties\' respective successors and permitted assigns.'],
-    ['GOVERNING LAW','This Agreement is governed by the laws of the State of California. Disputes shall be resolved by reference proceedings in Alameda County, California, under California Code of Civil Procedure §§638 et seq. No action may be brought more than one (1) year after accrual of the cause of action.'],
-    ['ENTIRE AGREEMENT','This Agreement constitutes the entire agreement between the parties regarding unscheduled service & repair, preventive maintenance, and response time commitments for the Covered Systems, and supersedes all prior understandings relating to such services. Modifications must be in writing and signed by authorized representatives of both parties.'],
+    ['MONITORING — SEPARATE AGREEMENT', slaTermFor(pkg.key,'MONITORING — SEPARATE AGREEMENT')],
+    ['EXCLUSIONS', slaTermFor(pkg.key,'EXCLUSIONS')],
+    ['LIMITATION OF LIABILITY', slaTermFor(pkg.key,'LIMITATION OF LIABILITY')],
+    ['INDEMNIFICATION', slaTermFor(pkg.key,'INDEMNIFICATION')],
+    ['ACCESS &amp; COOPERATION', slaTermFor(pkg.key,'ACCESS &amp; COOPERATION')],
+    ['RATE ADJUSTMENTS', slaTermFor(pkg.key,'RATE ADJUSTMENTS')],
+    ['TERMINATION FOR CAUSE', slaTermFor(pkg.key,'TERMINATION FOR CAUSE')],
+    ['ASSIGNMENT', slaTermFor(pkg.key,'ASSIGNMENT')],
+    ['GOVERNING LAW', slaTermFor(pkg.key,'GOVERNING LAW')],
+    ['ENTIRE AGREEMENT', slaTermFor(pkg.key,'ENTIRE AGREEMENT')],
   ];
 
   html += '<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">'+tcNum+'</span><span class="fa-section-title">General Terms &amp; Conditions</span></div>' +
