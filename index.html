@@ -10287,13 +10287,19 @@ var SLA_PACKAGE_DEFAULTS = {
                scheduling:'Standard queue', budgetRequired:false, budgetMinHours:0,
                reporting:'PM report', addons:'Add-on' },
   priority:  { key:'priority',  name:'Priority',  tier:'Tier II',  pmVisits:2,
-               triage:'4 business hours', emergencyCoverage:'Monday–Friday, 7:00 am–3:30 pm, plus Monday–Friday after hours and Saturdays excluding Sundays and holidays (committed)',
+               triage:'4 business hours', emergencyCoverage:'Monday–Saturday, business hours and after hours; Sundays and observed holidays excluded (committed)',
                scheduling:'Ahead of T&M customers', budgetRequired:true, budgetMinHours:40,
-               reporting:'PM report + annual system health review', addons:'Add-on' },
+               reporting:'PM report + annual system health review', addons:'Add-on',
+               agrScheduling:'General requests are scheduled ahead of non-contract (T&amp;M) customers and billed at the General rate',
+               agrReporting:'Written PM report and deficiency log after each visit, plus an annual system health review',
+               agrReview:'Once per contract year, Company will provide an annual system health review summarizing PM findings, device condition, recurring service issues, and recommended repairs or upgrades.' },
   premier:   { key:'premier',   name:'Premier',   tier:'Tier III', pmVisits:4,
                triage:'2 hours, 24/7', emergencyCoverage:'24/7/365 (committed)',
                scheduling:'Front of queue', budgetRequired:true, budgetMinHours:96,
-               reporting:'Quarterly account review + firmware/lifecycle plan', addons:'Add-on' }
+               reporting:'Quarterly account review + firmware/lifecycle plan', addons:'Add-on',
+               agrScheduling:'General requests are scheduled at the front of Company\'s queue and billed at the General rate',
+               agrReporting:'Written PM report and deficiency log after each visit, plus a quarterly account review with firmware and lifecycle planning',
+               agrReview:'Each quarter, Company will provide an account review covering service activity, PM findings, firmware status, and equipment lifecycle planning.' }
 };
 var SLA_REQ_TYPES = [
   { key:'general',   id:'gen', name:'General',   response:'Scheduled at the next available date' },
@@ -11512,6 +11518,7 @@ var SLA_STATIC_TERMS = [
   ['ASSIGNMENT','Customer may not assign this Agreement without Company\'s prior written consent. Company may assign this Agreement in connection with a merger, acquisition, or asset sale. This Agreement binds the parties\' respective successors and permitted assigns.'],
   ['GOVERNING LAW','This Agreement is governed by the laws of the State of California. Disputes shall be resolved by reference proceedings in Alameda County, California, under California Code of Civil Procedure §§638 et seq. No action may be brought more than one (1) year after accrual of the cause of action.'],
   ['ENTIRE AGREEMENT','This Agreement constitutes the entire agreement between the parties regarding unscheduled service & repair, preventive maintenance, and response time commitments for the Covered Systems, and supersedes all prior understandings relating to such services. Modifications must be in writing and signed by authorized representatives of both parties.'],
+  ['ORDER OF PRECEDENCE','If Customer issues a purchase order, master services agreement, or other ordering document for these services, this Agreement is incorporated into it and controls on scope, response commitments, pricing, and payment terms. Pre-printed or conflicting terms in Customer\'s ordering documents do not apply unless agreed to in writing by both parties.']
 ];
 
 var SLA_BUDGET_CLAUSE = 'The Annual Service Budget is based on a recommended mix of service hours for planning purposes only. Actual service will be billed against the budget at the T&amp;M rates in effect for the request type (General, Expedited, Emergency) and time classification of each call. Any unused budget is forfeited at the end of each agreement year. Service beyond the budget is billed at the published T&amp;M rates, and all package benefits remain in effect.';
@@ -12051,15 +12058,15 @@ function generateSLAPrint() {
   '</div><div class="fa-stripe"></div>';
 
   // ── PARTIES ──
-  var p1Detail = 'Point 1 Electrical Systems, Inc.<br>Livermore, CA 94551<br>CA Lic #745827 · ACO #6506 · 925-667-2950<br>www.Point1.com'+(estimator?'<br>Representative: '+estimator:'');
+  var p1Detail = '6751 Southfront Rd, Livermore, CA 94551<br>CA Lic #745827 · ACO #6506 · 925-667-2950<br>www.Point1.com'+(estimator?'<br>Representative: '+estimator:'');
   var custDetail = address+'<br>'+phone+'<br>'+email+(csAcct?'<br>Agreement Ref: '+csAcct:'');
   html += '<div class="fa-parties">' +
-    '<div class="fa-party-box"><div class="fa-party-role">Service Provider ("Company")</div><div class="fa-party-name">Point 1 Electrical Systems, Inc.</div><div class="fa-party-detail">'+p1Detail+'</div></div>' +
+    '<div class="fa-party-box"><div class="fa-party-role">Service Provider ("Company")</div><div class="fa-party-name">Point One Electrical Systems, Inc.</div><div class="fa-party-detail">'+p1Detail+'</div></div>' +
     '<div class="fa-party-box"><div class="fa-party-role">Customer ("Customer")</div><div class="fa-party-name">'+custName+'</div><div class="fa-party-detail">Attn: '+contact+'<br>'+custDetail+'</div></div>' +
   '</div>';
 
   // ── RECITAL ──
-  html += '<div class="fa-recital">This Service Level Agreement ("<strong>Agreement</strong>") is entered into as of <strong>'+startDate+'</strong> by and between <strong>Point 1 Electrical Systems, Inc.</strong> ("<strong>Company</strong>") and <strong>'+custName+'</strong> ("<strong>Customer</strong>"). This Agreement governs unscheduled service & repair, scheduled preventive maintenance, and response time commitments for the Covered Systems at the Service Address identified below. <strong>Central station monitoring services are not included in this Agreement</strong> and are governed exclusively by Customer\'s separate Point 1 Monitoring &amp; Service Agreement.</div>';
+  html += '<div class="fa-recital">This Service Level Agreement ("<strong>Agreement</strong>") is entered into as of <strong>'+startDate+'</strong> by and between <strong>Point One Electrical Systems, Inc.</strong> ("<strong>Company</strong>") and <strong>'+custName+'</strong> ("<strong>Customer</strong>"). This Agreement governs unscheduled service & repair, scheduled preventive maintenance, and response time commitments for the Covered Systems at the Service Address identified below. <strong>Central station monitoring services are not included in this Agreement</strong> and are governed exclusively by Customer\'s separate Point 1 Monitoring &amp; Service Agreement.</div>';
 
   // ── §1 SCOPE ──
   var sysListHtml = sysList.length > 0
@@ -12091,8 +12098,8 @@ function generateSLAPrint() {
       '<li><span class="fa-tc-num">REQUEST TYPES</span><span>Customer may request <strong>General</strong> (scheduled at the next available date), <strong>Expedited</strong> (ahead of the next available date, with a technician on site within four (4) business days), or <strong>Emergency</strong> (technician dispatched the same day) service, as set forth in §4.</span></li>' +
       '<li><span class="fa-tc-num">TRIAGE</span><span>Company shall triage each service request within <strong>'+pkg.triage+'</strong>. Business-hours requests are logged and triaged in Company’s ticketing system. After-hours requests are answered by Company’s on-call service, which opens an internal service request ticket and triages the request.</span></li>' +
       '<li><span class="fa-tc-num">EMERGENCY COVERAGE</span><span>'+pkg.emergencyCoverage+'.</span></li>' +
-      '<li><span class="fa-tc-num">SCHEDULING</span><span>'+pkg.scheduling+'.</span></li>' +
-      '<li><span class="fa-tc-num">REPORTING</span><span>'+pkg.reporting+'.</span></li>' +
+      '<li><span class="fa-tc-num">SCHEDULING</span><span>'+(pkg.agrScheduling||pkg.scheduling)+'.</span></li>' +
+      '<li><span class="fa-tc-num">REPORTING</span><span>'+(pkg.agrReporting||pkg.reporting)+'.</span></li>' +
       '<li><span class="fa-tc-num">LABOR</span><span>All unscheduled service &amp; repair labor is billed at Company\'s published T&amp;M rates for the request type and time classification of the work. The service package does not change these rates. Preventive maintenance labor is billed at the General straight-time rate. '+budgetLine+'</span></li>' +
       '<li><span class="fa-tc-num">MATERIALS</span><span>Parts and materials required for corrective repairs are billed at cost plus a reasonable handling fee and require advance Customer authorization'+(D.mat > 0 ? ' when exceeding the annual materials allowance' : '')+'.</span></li>' +
     '</ul>' +
@@ -12192,7 +12199,7 @@ function generateSLAPrint() {
   if (pmScopeRows) {
     var pmVisitText = pmFreqText;
     html += '<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">§5</span><span class="fa-section-title">Preventive Maintenance Scope</span></div>' +
-      '<p class="fa-body">Company shall perform <strong>'+pmVisitText+'</strong> scheduled preventive maintenance visits per contract year. Visits shall be scheduled in advance by mutual agreement during normal business hours (Monday–Friday, 7:00 a.m.–3:30 p.m., excluding holidays). Company shall provide a written inspection report and deficiency log following each visit. Deficiencies requiring additional parts or labor beyond the contracted scope shall be documented, quoted, and authorized in writing before work commences.</p>' +
+      '<p class="fa-body">Company shall perform <strong>'+pmVisitText+'</strong> scheduled preventive maintenance visits per contract year. Visits shall be scheduled in advance by mutual agreement during normal business hours (Monday–Friday, 7:00 a.m.–3:30 p.m., excluding holidays). Company shall provide a written inspection report and deficiency log following each visit. Deficiencies requiring additional parts or labor beyond the contracted scope shall be documented, quoted, and authorized in writing before work commences.'+(pkg.agrReview?' '+pkg.agrReview:'')+'</p>' +
       '<table class="fa-pm-scope"><thead><tr><th style="width:22%">System</th><th>Preventive Maintenance Tasks</th></tr></thead><tbody>'+pmScopeRows+'</tbody></table>' +
     '</div>';
   }
@@ -12217,6 +12224,7 @@ function generateSLAPrint() {
     ['ASSIGNMENT', slaTermFor(pkg.key,'ASSIGNMENT')],
     ['GOVERNING LAW', slaTermFor(pkg.key,'GOVERNING LAW')],
     ['ENTIRE AGREEMENT', slaTermFor(pkg.key,'ENTIRE AGREEMENT')],
+    ['ORDER OF PRECEDENCE', slaTermFor(pkg.key,'ORDER OF PRECEDENCE')],
   ];
 
   html += '<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">'+tcNum+'</span><span class="fa-section-title">General Terms &amp; Conditions</span></div>' +
@@ -12227,18 +12235,18 @@ function generateSLAPrint() {
   html += '</ul></div></div>';
 
   // ── Special Notes ──
-  var notesSec = pmScopeRows ? (notes ? '§8' : '§7') : (notes ? '§7' : '§6');
+  var notesSec = pmScopeRows ? '§7' : '§6';
   if (notes) {
     html += '<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">'+notesSec+'</span><span class="fa-section-title">Special Terms &amp; Notes</span></div><div class="fa-body rte-doc" style="margin-top:6px;">'+notes+'</div></div>';
   }
 
   // ── SIGNATURES ──
-  var sigSec = pmScopeRows ? (notes?'§9':'§8') : (notes?'§8':'§7');
+  var sigSec = pmScopeRows ? (notes?'§8':'§7') : (notes?'§7':'§6');
   html += '<div class="fa-section"><div class="fa-section-head"><span class="fa-section-num">'+sigSec+'</span><span class="fa-section-title">Execution &amp; Signatures</span></div>' +
-    '<p class="fa-body">By signing below, the parties agree to all terms of this Service Level Agreement. Each signatory warrants that they have full authority to execute this Agreement on behalf of the respective party. This Agreement is not effective until signed by an authorized representative of Point 1 Electrical Systems, Inc.</p>' +
+    '<p class="fa-body">By signing below, the parties agree to all terms of this Service Level Agreement. Each signatory warrants that they have full authority to execute this Agreement on behalf of the respective party. This Agreement is not effective until signed by an authorized representative of Point One Electrical Systems, Inc.</p>' +
     '<div class="fa-sig-grid">' +
       '<div>' +
-        '<div class="fa-sig-party">Point 1 Electrical Systems, Inc.</div>' +
+        '<div class="fa-sig-party">Point One Electrical Systems, Inc.</div>' +
         '<div class="fa-sig-line"></div><span class="fa-sig-lbl">Authorized Signature</span>' +
         '<div class="fa-sig-line"></div><span class="fa-sig-lbl">Printed Name &amp; Title</span>' +
         '<div class="fa-sig-line"></div><span class="fa-sig-lbl">Date</span>' +
@@ -12253,7 +12261,7 @@ function generateSLAPrint() {
 
   // ── FOOTER (inline — screen preview only) ──
   html += '<div class="fa-footer">' +
-    '<div class="fa-footer-left">Point 1 Electrical Systems, Inc. &nbsp;·&nbsp; 6751 Southfront Rd, Livermore CA 94551 &nbsp;·&nbsp; CA Lic #745827 · ACO #6506 &nbsp;·&nbsp; 925-667-2950 &nbsp;·&nbsp; www.Point1.com</div>' +
+    '<div class="fa-footer-left">Point One Electrical Systems, Inc. &nbsp;·&nbsp; 6751 Southfront Rd, Livermore CA 94551 &nbsp;·&nbsp; CA Lic #745827 · ACO #6506 &nbsp;·&nbsp; 925-667-2950 &nbsp;·&nbsp; www.Point1.com</div>' +
     '<div class="fa-footer-right">Agreement # '+agrNum+' &nbsp;·&nbsp; Customer Copy</div>' +
   '</div>';
 
